@@ -30,8 +30,6 @@ Node.js, Express.js, MongoDB Atlas, Mongoose, dotenv, Nodemon, Postman, Git/GitH
 
 ```text
 Aakila_150_project/
-├── api/
-│   └── index.js              # Vercel serverless entry point
 ├── config/
 │   └── db.js                 # Mongoose connection (cached for serverless)
 ├── controllers/
@@ -49,8 +47,7 @@ Aakila_150_project/
 ├── .gitignore                # Excludes node_modules, .env and .vercel
 ├── package.json
 ├── postman_collection.json
-├── server.js                 # Express app; starts listening in local mode
-├── vercel.json               # Rewrites all requests to api/index.js
+├── server.js                 # Express app + DB middleware; exported for Vercel
 └── README.md
 ```
 
@@ -244,7 +241,7 @@ Evidence is stored in [`docs/screenshots/`](./docs/screenshots/), captured from 
    - Import the GitHub repository in Vercel (or run `vercel --prod` with the Vercel CLI).
    - Framework preset: *Other*. No build command is needed.
    - Add the environment variable `MONGO_URI` (and optionally `PORT`, though Vercel sets it) in *Project Settings → Environment Variables*.
-   - `vercel.json` rewrites every request to `api/index.js`, which connects to MongoDB (reusing the cached connection) and forwards the request to the Express app.
+   - `server.js` exports the Express app, which Vercel detects automatically as a serverless function. A cached `connectDB` middleware connects to MongoDB once per instance and reuses the connection. No `vercel.json` or build command is required.
 4. Open the live URL from the Vercel dashboard, for example `GET https://<project>.vercel.app/api/tasks`.
 5. Update the **Live API** link at the top of this README.
 
