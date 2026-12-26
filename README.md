@@ -2,7 +2,7 @@
 
 A REST API to create, track and organise tasks, built with **Node.js**, **Express.js**, **MongoDB** and **Mongoose** as Milestone Project 3.
 
-**Live API:** `ADD_YOUR_VERCEL_URL`
+**Live API:** https://task-management-system-tau-liart.vercel.app
 **Postman collection:** [`postman_collection.json`](./postman_collection.json)
 
 ## Project description
@@ -242,7 +242,7 @@ Evidence is stored in [`docs/screenshots/`](./docs/screenshots/), captured from 
    - Framework preset: *Other*. No build command is needed.
    - Add the environment variable `MONGO_URI` (and optionally `PORT`, though Vercel sets it) in *Project Settings → Environment Variables*.
    - `server.js` exports the Express app, which Vercel detects automatically as a serverless function. A cached `connectDB` middleware connects to MongoDB once per instance and reuses the connection. No `vercel.json` or build command is required.
-4. Open the live URL from the Vercel dashboard, for example `GET https://<project>.vercel.app/api/tasks`.
+4. Open the live URL from the Vercel dashboard, for example `GET https://task-management-system-tau-liart.vercel.app/api/tasks`.
 5. Update the **Live API** link at the top of this README.
 
 > Do not commit `.env`. Database credentials live only in your local `.env` file and in Vercel's environment variables.
