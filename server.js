@@ -13,12 +13,23 @@ app.get('/', (req, res) => {
   res.status(200).json({ success: true, message: 'Task Management API is running' });
 });
 
-app.use('/api/tasks', taskRoutes);
+// Make sure MongoDB is connected before any task route runs. The connection is
+// cached, so on serverless platforms (Vercel) later requests reuse it.
+app.use('/api/tasks', async (req, res, next) => {
+  try {
+    await connectDB();
+    next();
+  } catch (error) {
+    console.error('MongoDB connection failed:', error.message);
+    res.status(500).json({ success: false, message: 'Database connection failed' });
+  }
+}, taskRoutes);
+
 app.use(routeNotFound);
 app.use(errorHandler);
 
 // Locally (npm start / npm run dev) connect first and start the HTTP server.
-// On Vercel the app is imported by api/index.js instead, so we do not listen there.
+// On Vercel the exported app is invoked as a serverless function instead.
 if (require.main === module) {
   connectDB()
     .then(() => {
