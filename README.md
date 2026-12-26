@@ -42,7 +42,8 @@ Aakila_150_project/
 ├── routes/
 │   └── taskRoutes.js         # Express Router endpoints
 ├── docs/
-│   └── screenshots/          # Postman / API testing evidence
+│   ├── screenshots/          # Postman / API testing evidence
+│   └── testing/              # Newman HTML test reports (local and live)
 ├── .env.example              # Template for environment variables
 ├── .gitignore                # Excludes node_modules, .env and .vercel
 ├── package.json
@@ -88,6 +89,7 @@ Aakila_150_project/
 ## API endpoints
 
 Base URL (local): `http://localhost:5000`
+Base URL (live): `https://task-management-system-tau-liart.vercel.app`
 
 | Method | Endpoint | Purpose |
 |--------|----------|---------|
@@ -209,9 +211,9 @@ The collection covers: server status, create, list, single, update, all filters,
 
 ### Test results and screenshots
 
-Running this collection with [Newman](https://github.com/postmanlabs/newman) (Postman's official CLI runner) gave **15 requests, 30 assertions, 0 failures**.
+Running this collection with [Newman](https://github.com/postmanlabs/newman) (Postman's official CLI runner) gave **15 requests, 30 assertions, 0 failures** against an isolated local test database, and the same collection was run again against the live Vercel deployment (`https://task-management-system-tau-liart.vercel.app`) with **15 requests, 30 assertions, 0 failures**. An additional live end-to-end suite covering every CRUD operation, filters, search, sorting, stats, validation, malformed JSON, oversized bodies and cleanup passed **31/31** checks.
 
-Evidence is stored in [`docs/screenshots/`](./docs/screenshots/), captured from the HTML report produced by that run (full report: [`docs/testing/newman-report.html`](./docs/testing/newman-report.html)):
+The committed screenshots in [`docs/screenshots/`](./docs/screenshots/) were captured from the local Newman HTML report ([`docs/testing/newman-report.html`](./docs/testing/newman-report.html)). The full report from the live deployment run is [`docs/testing/newman-report-live.html`](./docs/testing/newman-report-live.html):
 
 | Screenshot | Shows |
 |------------|-------|
