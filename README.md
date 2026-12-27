@@ -2,8 +2,9 @@
 
 A REST API to create, track and organise tasks, built with **Node.js**, **Express.js**, **MongoDB** and **Mongoose** as Milestone Project 3. It includes all optional bonus features: **JWT authentication**, **pagination**, **task categories**, **overdue tasks** and **Swagger (OpenAPI 3) documentation**.
 
-- **Live API:** https://task-management-system-tau-liart.vercel.app
-- **Live Swagger docs:** https://task-management-system-tau-liart.vercel.app/api-docs
+- **GitHub repository:** https://github.com/Fouzia-17/task-management-system
+- **Live API:** https://task-management-system-six-fawn.vercel.app
+- **Live Swagger docs:** https://task-management-system-six-fawn.vercel.app/api-docs
 - **Postman collection:** [`postman_collection.json`](./postman_collection.json)
 - **OpenAPI spec:** [`docs/openapi.json`](./docs/openapi.json)
 
@@ -103,7 +104,7 @@ Aakila_150_project/
 ## API endpoints
 
 Base URL (local): `http://localhost:5000`
-Base URL (live): `https://task-management-system-tau-liart.vercel.app`
+Base URL (live): `https://task-management-system-six-fawn.vercel.app`
 
 | Method | Endpoint | Auth | Purpose |
 |--------|----------|------|---------|
@@ -172,7 +173,7 @@ Both return `data.token` and `data.user` (the password hash is never returned):
 Use the token on protected requests:
 
 ```bash
-curl -H "Authorization: Bearer <token>" https://task-management-system-tau-liart.vercel.app/api/tasks
+curl -H "Authorization: Bearer <token>" https://task-management-system-six-fawn.vercel.app/api/tasks
 ```
 
 ### Query options for `GET /api/tasks`
@@ -341,8 +342,8 @@ Not found — `404 Not Found`:
 
 ## Swagger / OpenAPI documentation
 
-- Interactive Swagger UI: [`/api-docs`](https://task-management-system-tau-liart.vercel.app/api-docs)
-- Raw OpenAPI 3.0.3 JSON: [`/api-docs.json`](https://task-management-system-tau-liart.vercel.app/api-docs.json)
+- Interactive Swagger UI: [`/api-docs`](https://task-management-system-six-fawn.vercel.app/api-docs)
+- Raw OpenAPI 3.0.3 JSON: [`/api-docs.json`](https://task-management-system-six-fawn.vercel.app/api-docs.json)
 - Source document: [`docs/openapi.json`](./docs/openapi.json)
 
 The Swagger UI lists every endpoint with request bodies, query parameters, response examples and status codes. Use the **Authorize** button with a token from `/api/auth/register` or `/api/auth/login` to try protected task endpoints directly from the browser. The UI page loads the pinned `swagger-ui-dist@5.36.0` assets from jsDelivr so it works both locally and inside the Vercel serverless function.
@@ -420,7 +421,7 @@ The committed screenshots in [`docs/screenshots/`](./docs/screenshots/) were cap
    - Framework preset: *Other*. No build command is needed.
    - Add the environment variables `MONGO_URI` and `JWT_SECRET` (and optionally `JWT_EXPIRES_IN` and `PORT`, though Vercel sets `PORT` itself) in *Project Settings → Environment Variables*.
    - `server.js` exports the Express app, which Vercel detects automatically as a serverless function. A cached `connectDB` middleware connects to MongoDB once per instance and reuses the connection. No `vercel.json` or build command is required.
-4. Open the live URL from the Vercel dashboard, for example `GET https://task-management-system-tau-liart.vercel.app/` or `/api-docs`.
+4. Open the live URL from the Vercel dashboard, for example `GET https://task-management-system-six-fawn.vercel.app/` or `/api-docs`.
 5. Update the **Live API** link at the top of this README.
 
 > Do not commit `.env`. Database credentials and `JWT_SECRET` live only in your local `.env` file and in Vercel's environment variables.

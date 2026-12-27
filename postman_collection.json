@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Task Management System API",
-    "description": "Milestone Project 3 - Task Management REST API (Node.js, Express, MongoDB, Mongoose) with bonus JWT auth, categories, overdue tasks, pagination and Swagger.\n\nHow to run:\n1. Set the collection variable baseUrl to http://localhost:5000 or https://task-management-system-tau-liart.vercel.app.\n2. Run the requests in order or use the Collection Runner. 'Register user' creates a unique email at run time, and 'Login user' saves the JWT in the token variable used by all protected requests.\n3. 'Create task' and 'Create overdue task' store their ids in taskId and overdueTaskId; the delete requests remove both tasks so the database is left clean.\n4. Swagger documentation is available at {{baseUrl}}/api-docs.",
+    "description": "Milestone Project 3 - Task Management REST API (Node.js, Express, MongoDB, Mongoose) with bonus JWT auth, categories, overdue tasks, pagination and Swagger.\n\nHow to run:\n1. Set the collection variable baseUrl to http://localhost:5000 or https://task-management-system-six-fawn.vercel.app.\n2. Run the requests in order or use the Collection Runner. 'Register user' creates a unique email at run time, and 'Login user' saves the JWT in the token variable used by all protected requests.\n3. 'Create task' and 'Create overdue task' store their ids in taskId and overdueTaskId; the delete requests remove both tasks so the database is left clean.\n4. Swagger documentation is available at {{baseUrl}}/api-docs.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
