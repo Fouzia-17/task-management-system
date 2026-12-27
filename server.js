@@ -1,6 +1,5 @@
 require('dotenv').config({ quiet: true });
 const express = require('express');
-const swaggerUi = require('swagger-ui-express');
 const connectDB = require('./config/db');
 const openapiDocument = require('./docs/openapi.json');
 const taskRoutes = require('./routes/taskRoutes');
@@ -22,15 +21,39 @@ app.get('/', (req, res) => {
 });
 
 // Interactive Swagger documentation (does not need a database connection).
+// The UI assets are loaded from the pinned swagger-ui-dist CDN so the page works
+// both locally and inside a Vercel serverless function without extra bundling.
+const SWAGGER_VERSION = '5.36.0';
+const swaggerPage = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Task Management API Docs</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@${SWAGGER_VERSION}/swagger-ui.css" />
+  <style>body { margin: 0; background: #fafafa; }</style>
+</head>
+<body>
+  <div id="swagger-ui"></div>
+  <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@${SWAGGER_VERSION}/swagger-ui-bundle.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@${SWAGGER_VERSION}/swagger-ui-standalone-preset.js"></script>
+  <script>
+    window.onload = function () {
+      window.ui = SwaggerUIBundle({
+        url: '/api-docs.json',
+        dom_id: '#swagger-ui',
+        deepLinking: true,
+        persistAuthorization: true,
+        presets: [SwaggerUIBundle.presets.apis, SwaggerUIStandalonePreset],
+        plugins: [SwaggerUIBundle.plugins.DownloadUrl],
+        layout: 'StandaloneLayout'
+      });
+    };
+  </script>
+</body>
+</html>`;
 app.get('/api-docs.json', (req, res) => res.json(openapiDocument));
-app.use(
-  '/api-docs',
-  swaggerUi.serve,
-  swaggerUi.setup(openapiDocument, {
-    customSiteTitle: 'Task Management API Docs',
-    swaggerOptions: { persistAuthorization: true },
-  })
-);
+app.get('/api-docs', (req, res) => res.type('html').send(swaggerPage));
 
 // Make sure MongoDB is connected before any API route runs. The connection is
 // cached, so on serverless platforms (Vercel) later requests reuse it.
