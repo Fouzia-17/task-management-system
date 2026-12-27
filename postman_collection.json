@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Task Management System API",
-    "description": "Milestone Project 3 - Task Management REST API (Node.js, Express, MongoDB).\n\nHow to run:\n1. Set the collection variable baseUrl to http://localhost:5000 or your live Vercel URL.\n2. Run requests in order, or use the Collection Runner.\n3. 'Create task' stores the new task's _id in the taskId variable for the single, update and delete requests.",
+    "description": "Milestone Project 3 - Task Management REST API (Node.js, Express, MongoDB, Mongoose) with bonus JWT auth, categories, overdue tasks, pagination and Swagger.\n\nHow to run:\n1. Set the collection variable baseUrl to http://localhost:5000 or https://task-management-system-tau-liart.vercel.app.\n2. Run the requests in order or use the Collection Runner. 'Register user' creates a unique email at run time, and 'Login user' saves the JWT in the token variable used by all protected requests.\n3. 'Create task' and 'Create overdue task' store their ids in taskId and overdueTaskId; the delete requests remove both tasks so the database is left clean.\n4. Swagger documentation is available at {{baseUrl}}/api-docs.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -10,7 +10,27 @@
       "value": "http://localhost:5000"
     },
     {
+      "key": "authName",
+      "value": "Task API Tester"
+    },
+    {
+      "key": "authEmail",
+      "value": "taskapi.runner@example.com"
+    },
+    {
+      "key": "authPassword",
+      "value": "Password123!"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
       "key": "taskId",
+      "value": ""
+    },
+    {
+      "key": "overdueTaskId",
       "value": ""
     }
   ],
@@ -23,8 +43,22 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
-              "pm.test('API is running', () => pm.expect(pm.response.json().message).to.include('Task Management API is running'));"
+              "pm.test(\"Status code is 200\", () => {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"API is running and documents Swagger\", () => {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.message).to.include('Task Management API is running');",
+              "  pm.expect(json.documentation).to.eql('/api-docs');",
+              "});"
             ]
           }
         }
@@ -36,20 +70,42 @@
       }
     },
     {
-      "name": "Create task",
+      "name": "Register user",
       "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const stamp = Date.now().toString(36);",
+              "const rand = Math.floor(Math.random() * 100000);",
+              "pm.collectionVariables.set('authEmail', 'taskapi.' + stamp + '.' + rand + '@example.com');"
+            ]
+          }
+        },
         {
           "listen": "test",
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('Status code is 201', () => pm.response.to.have.status(201));",
-              "pm.test('Returns the created task with an id', () => {",
+              "pm.test(\"Status code is 201\", () => {",
+              "  pm.response.to.have.status(201);",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns token and user without password\", () => {",
               "  const json = pm.response.json();",
               "  pm.expect(json.success).to.eql(true);",
-              "  pm.expect(json.data).to.have.property('_id');",
-              "  pm.expect(json.data.title).to.eql('Complete Node.js Assignment');",
-              "  pm.collectionVariables.set('taskId', json.data._id);",
+              "  pm.expect(json.data.token).to.be.a('string');",
+              "  pm.expect(json.data.token.split('.')).to.have.lengthOf(3);",
+              "  pm.expect(json.data.user.email).to.eql(pm.collectionVariables.get('authEmail'));",
+              "  pm.expect(json.data.user).to.not.have.property('password');",
               "});"
             ]
           }
@@ -60,13 +116,224 @@
         "header": [
           {
             "key": "Content-Type",
-            "value": "application/json"
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/api/auth/register",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"{{authName}}\",\n  \"email\": \"{{authEmail}}\",\n  \"password\": \"{{authPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Login user",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", () => {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns JWT and stores it for protected requests\", () => {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.message).to.eql('Login successful');",
+              "  pm.expect(json.data.token).to.be.a('string');",
+              "  pm.expect(json.data.user.email).to.eql(pm.collectionVariables.get('authEmail'));",
+              "  pm.expect(json.data.user).to.not.have.property('password');",
+              "  pm.collectionVariables.set('token', json.data.token);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/api/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{authEmail}}\",\n  \"password\": \"{{authPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Current user",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", () => {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns the logged-in user without password\", () => {",
+              "  const user = pm.response.json().data;",
+              "  pm.expect(user.email).to.eql(pm.collectionVariables.get('authEmail'));",
+              "  pm.expect(user).to.not.have.property('password');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/api/auth/me"
+      }
+    },
+    {
+      "name": "Create task",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 201\", () => {",
+              "  pm.response.to.have.status(201);",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns the created task with id, category and isOverdue calculated\", () => {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.success).to.eql(true);",
+              "  pm.expect(json.data).to.have.property('_id');",
+              "  pm.expect(json.data.title).to.eql('Complete Node.js Assignment');",
+              "  pm.expect(json.data.category).to.eql('Work');",
+              "  pm.expect(json.data.isOverdue).to.eql(false);",
+              "  pm.collectionVariables.set('taskId', json.data._id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
           }
         ],
         "url": "{{baseUrl}}/api/tasks",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"title\": \"Complete Node.js Assignment\",\n  \"description\": \"Build a REST API using Express\",\n  \"priority\": \"High\",\n  \"status\": \"Pending\",\n  \"dueDate\": \"2026-12-30\"\n}"
+          "raw": "{\n  \"title\": \"Complete Node.js Assignment\",\n  \"description\": \"Build a REST API using Express\",\n  \"priority\": \"High\",\n  \"status\": \"Pending\",\n  \"category\": \"Work\",\n  \"dueDate\": \"2099-12-31\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Create overdue task",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 201\", () => {",
+              "  pm.response.to.have.status(201);",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Past-due pending task has isOverdue true\", () => {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.data.isOverdue).to.eql(true);",
+              "  pm.expect(json.data.category).to.eql('Study');",
+              "  pm.collectionVariables.set('overdueTaskId', json.data._id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/api/tasks",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Submit overdue lab report\",\n  \"description\": \"Past due and not completed\",\n  \"priority\": \"High\",\n  \"status\": \"Pending\",\n  \"category\": \"Study\",\n  \"dueDate\": \"2020-01-01\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
         }
       }
     },
@@ -78,11 +345,927 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
-              "pm.test('Returns an array of tasks', () => {",
+              "pm.test(\"Status code is 200\", () => {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns tasks with pagination metadata\", () => {",
               "  const json = pm.response.json();",
               "  pm.expect(json.data).to.be.an('array');",
               "  pm.expect(json.count).to.eql(json.data.length);",
+              "  pm.expect(json.total).to.be.at.least(2);",
+              "  pm.expect(json.page).to.eql(1);",
+              "  pm.expect(json.limit).to.eql(10);",
+              "  pm.expect(json.totalPages).to.be.a('number');",
+              "  pm.expect(json).to.have.property('hasNextPage');",
+              "  pm.expect(json).to.have.property('hasPrevPage');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/api/tasks"
+      }
+    },
+    {
+      "name": "Single task",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", () => {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns the requested task\", () => {",
+              "  pm.expect(pm.response.json().data._id).to.eql(pm.collectionVariables.get('taskId'));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/api/tasks/{{taskId}}"
+      }
+    },
+    {
+      "name": "Update task",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", () => {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Updates status, priority and category; task is not overdue\", () => {",
+              "  const task = pm.response.json().data;",
+              "  pm.expect(task.status).to.eql('Completed');",
+              "  pm.expect(task.priority).to.eql('Low');",
+              "  pm.expect(task.category).to.eql('Personal');",
+              "  pm.expect(task.isOverdue).to.eql(false);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/api/tasks/{{taskId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"Completed\",\n  \"priority\": \"Low\",\n  \"category\": \"Personal\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Filter by status",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", () => {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Every task is Completed\", () => {",
+              "  const data = pm.response.json().data;",
+              "  pm.expect(data.length).to.be.above(0);",
+              "  data.forEach((task) => pm.expect(task.status).to.eql('Completed'));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/api/tasks?status=Completed"
+      }
+    },
+    {
+      "name": "Filter by priority",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", () => {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Every task is High priority\", () => {",
+              "  const data = pm.response.json().data;",
+              "  pm.expect(data.length).to.be.above(0);",
+              "  data.forEach((task) => pm.expect(task.priority).to.eql('High'));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/api/tasks?priority=High"
+      }
+    },
+    {
+      "name": "Filter by category",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", () => {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Every task is in the Study category\", () => {",
+              "  const data = pm.response.json().data;",
+              "  pm.expect(data.length).to.be.above(0);",
+              "  data.forEach((task) => pm.expect(task.category).to.eql('Study'));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/api/tasks?category=Study"
+      }
+    },
+    {
+      "name": "Search",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", () => {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Every result title contains the search text\", () => {",
+              "  const data = pm.response.json().data;",
+              "  pm.expect(data.length).to.be.above(0);",
+              "  data.forEach((task) => pm.expect(task.title.toLowerCase()).to.include('report'));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/api/tasks?search=report"
+      }
+    },
+    {
+      "name": "Sort by due date",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", () => {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns tasks sorted by dueDate ascending\", () => {",
+              "  const dates = pm.response.json().data.filter((t) => t.dueDate).map((t) => new Date(t.dueDate).getTime());",
+              "  pm.expect(dates).to.eql([...dates].sort((a, b) => a - b));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/api/tasks?sort=dueDate"
+      }
+    },
+    {
+      "name": "Pagination",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", () => {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns one item per page with correct pagination metadata\", () => {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.data).to.have.lengthOf(1);",
+              "  pm.expect(json.count).to.eql(1);",
+              "  pm.expect(json.page).to.eql(1);",
+              "  pm.expect(json.limit).to.eql(1);",
+              "  pm.expect(json.total).to.be.at.least(2);",
+              "  pm.expect(json.totalPages).to.eql(json.total);",
+              "  pm.expect(json.hasNextPage).to.eql(true);",
+              "  pm.expect(json.hasPrevPage).to.eql(false);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/api/tasks?page=1&limit=1"
+      }
+    },
+    {
+      "name": "Stats",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", () => {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Summary contains status, overdue, priority and category counts\", () => {",
+              "  const data = pm.response.json().data;",
+              "  ['total', 'pending', 'inProgress', 'completed', 'overdue'].forEach((key) => pm.expect(data[key]).to.be.a('number'));",
+              "  ['Low', 'Medium', 'High'].forEach((key) => pm.expect(data.byPriority[key]).to.be.a('number'));",
+              "  ['General', 'Work', 'Personal', 'Study', 'Other'].forEach((key) => pm.expect(data.byCategory[key]).to.be.a('number'));",
+              "  pm.expect(data.total).to.be.at.least(2);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/api/tasks/stats"
+      }
+    },
+    {
+      "name": "Overdue tasks",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", () => {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns only unfinished past-due tasks including the overdue task\", () => {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.message).to.eql('Overdue tasks retrieved');",
+              "  pm.expect(json.data.length).to.be.above(0);",
+              "  json.data.forEach((task) => { pm.expect(task.isOverdue).to.eql(true); pm.expect(task.status).to.not.eql('Completed'); });",
+              "  pm.expect(json.data.map((t) => t._id)).to.include(pm.collectionVariables.get('overdueTaskId'));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/api/tasks/overdue"
+      }
+    },
+    {
+      "name": "Complete overdue task",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", () => {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Completed task is no longer overdue\", () => {",
+              "  const task = pm.response.json().data;",
+              "  pm.expect(task.status).to.eql('Completed');",
+              "  pm.expect(task.isOverdue).to.eql(false);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/api/tasks/{{overdueTaskId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"Completed\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Overdue list excludes completed task",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", () => {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Completed task is no longer returned as overdue\", () => {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.data.map((t) => t._id)).to.not.include(pm.collectionVariables.get('overdueTaskId'));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/api/tasks/overdue"
+      }
+    },
+    {
+      "name": "Delete task",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", () => {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns success message\", () => {",
+              "  pm.expect(pm.response.json().message).to.eql('Task deleted');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/api/tasks/{{taskId}}"
+      }
+    },
+    {
+      "name": "Delete overdue task",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", () => {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns success message\", () => {",
+              "  pm.expect(pm.response.json().message).to.eql('Task deleted');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/api/tasks/{{overdueTaskId}}"
+      }
+    },
+    {
+      "name": "Error - missing title",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 400\", () => {",
+              "  pm.response.to.have.status(400);",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Explains that title is required\", () => {",
+              "  pm.expect(pm.response.json().message).to.include('Title is required');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/api/tasks",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"priority\": \"High\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Error - bad status",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 400\", () => {",
+              "  pm.response.to.have.status(400);",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Lists allowed status values\", () => {",
+              "  pm.expect(pm.response.json().message).to.include('Status must be Pending, In Progress or Completed');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/api/tasks",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Test\",\n  \"status\": \"Done\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Error - bad category",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 400\", () => {",
+              "  pm.response.to.have.status(400);",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Lists allowed category values\", () => {",
+              "  pm.expect(pm.response.json().message).to.include('Category must be General, Work, Personal, Study or Other');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/api/tasks",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Test\",\n  \"category\": \"Holiday\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Error - invalid pagination",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 400\", () => {",
+              "  pm.response.to.have.status(400);",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Explains page must be positive\", () => {",
+              "  pm.expect(pm.response.json().message).to.include('Page must be a positive integer');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/api/tasks?page=0&limit=500"
+      }
+    },
+    {
+      "name": "Error - invalid ID",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 400\", () => {",
+              "  pm.response.to.have.status(400);",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns Invalid task ID message\", () => {",
+              "  pm.expect(pm.response.json().message).to.eql('Invalid task ID');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/api/tasks/123"
+      }
+    },
+    {
+      "name": "Error - task not found",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 404\", () => {",
+              "  pm.response.to.have.status(404);",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns Task not found message\", () => {",
+              "  pm.expect(pm.response.json().message).to.eql('Task not found');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/api/tasks/000000000000000000000000"
+      }
+    },
+    {
+      "name": "Error - missing token",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 401\", () => {",
+              "  pm.response.to.have.status(401);",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Explains that a token is required\", () => {",
+              "  pm.expect(pm.response.json().message).to.eql('Not authorized, no token');",
               "});"
             ]
           }
@@ -95,16 +1278,26 @@
       }
     },
     {
-      "name": "Single task",
+      "name": "Error - invalid token",
       "event": [
         {
           "listen": "test",
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
-              "pm.test('Returns the requested task', () => {",
-              "  pm.expect(pm.response.json().data._id).to.eql(pm.collectionVariables.get('taskId'));",
+              "pm.test(\"Status code is 401\", () => {",
+              "  pm.response.to.have.status(401);",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Rejects invalid token\", () => {",
+              "  pm.expect(pm.response.json().message).to.include('invalid or expired token');",
               "});"
             ]
           }
@@ -112,187 +1305,38 @@
       ],
       "request": {
         "method": "GET",
-        "header": [],
-        "url": "{{baseUrl}}/api/tasks/{{taskId}}"
-      }
-    },
-    {
-      "name": "Update task",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
-              "pm.test('Status is updated to Completed', () => pm.expect(pm.response.json().data.status).to.eql('Completed'));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "PATCH",
         "header": [
           {
-            "key": "Content-Type",
-            "value": "application/json"
+            "key": "Authorization",
+            "value": "Bearer invalid.token.value",
+            "type": "text"
           }
         ],
-        "url": "{{baseUrl}}/api/tasks/{{taskId}}",
-        "body": {
-          "mode": "raw",
-          "raw": "{ \"status\": \"Completed\" }"
-        }
+        "url": "{{baseUrl}}/api/tasks"
       }
     },
     {
-      "name": "Filter by status",
+      "name": "Error - wrong password",
       "event": [
         {
           "listen": "test",
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
-              "pm.test('Every task is Completed', () => {",
-              "  const data = pm.response.json().data;",
-              "  pm.expect(data.length).to.be.above(0);",
-              "  data.forEach((task) => pm.expect(task.status).to.eql('Completed'));",
+              "pm.test(\"Status code is 401\", () => {",
+              "  pm.response.to.have.status(401);",
               "});"
             ]
           }
-        }
-      ],
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": "{{baseUrl}}/api/tasks?status=Completed"
-      }
-    },
-    {
-      "name": "Filter by priority",
-      "event": [
+        },
         {
           "listen": "test",
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
-              "pm.test('Every task is High priority', () => {",
-              "  const data = pm.response.json().data;",
-              "  pm.expect(data.length).to.be.above(0);",
-              "  data.forEach((task) => pm.expect(task.priority).to.eql('High'));",
+              "pm.test(\"Does not reveal which credential was wrong\", () => {",
+              "  pm.expect(pm.response.json().message).to.eql('Invalid email or password');",
               "});"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": "{{baseUrl}}/api/tasks?priority=High"
-      }
-    },
-    {
-      "name": "Search",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
-              "pm.test('Every result title contains the search text', () => {",
-              "  const data = pm.response.json().data;",
-              "  pm.expect(data.length).to.be.above(0);",
-              "  data.forEach((task) => pm.expect(task.title.toLowerCase()).to.include('assignment'));",
-              "});"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": "{{baseUrl}}/api/tasks?search=assignment"
-      }
-    },
-    {
-      "name": "Sort by due date",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
-              "pm.test('Returns tasks sorted by dueDate ascending', () => {",
-              "  const dates = pm.response.json().data.filter((t) => t.dueDate).map((t) => new Date(t.dueDate).getTime());",
-              "  pm.expect(dates).to.eql([...dates].sort((a, b) => a - b));",
-              "});"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": "{{baseUrl}}/api/tasks?sort=dueDate"
-      }
-    },
-    {
-      "name": "Stats",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
-              "pm.test('Summary contains total, pending, inProgress and completed', () => {",
-              "  const data = pm.response.json().data;",
-              "  ['total', 'pending', 'inProgress', 'completed'].forEach((key) => pm.expect(data[key]).to.be.a('number'));",
-              "});"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": "{{baseUrl}}/api/tasks/stats"
-      }
-    },
-    {
-      "name": "Delete task",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
-              "pm.test('Returns success message', () => pm.expect(pm.response.json().message).to.eql('Task deleted'));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "DELETE",
-        "header": [],
-        "url": "{{baseUrl}}/api/tasks/{{taskId}}"
-      }
-    },
-    {
-      "name": "Error - missing title",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('Status code is 400', () => pm.response.to.have.status(400));",
-              "pm.test('Explains that title is required', () => pm.expect(pm.response.json().message).to.include('Title is required'));"
             ]
           }
         }
@@ -302,26 +1346,44 @@
         "header": [
           {
             "key": "Content-Type",
-            "value": "application/json"
+            "value": "application/json",
+            "type": "text"
           }
         ],
-        "url": "{{baseUrl}}/api/tasks",
+        "url": "{{baseUrl}}/api/auth/login",
         "body": {
           "mode": "raw",
-          "raw": "{ \"priority\": \"High\" }"
+          "raw": "{\n  \"email\": \"{{authEmail}}\",\n  \"password\": \"WrongPassword1\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
         }
       }
     },
     {
-      "name": "Error - bad status",
+      "name": "Error - duplicate email",
       "event": [
         {
           "listen": "test",
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('Status code is 400', () => pm.response.to.have.status(400));",
-              "pm.test('Lists allowed status values', () => pm.expect(pm.response.json().message).to.include('Status must be Pending, In Progress or Completed'));"
+              "pm.test(\"Status code is 409\", () => {",
+              "  pm.response.to.have.status(409);",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Rejects duplicate email\", () => {",
+              "  pm.expect(pm.response.json().message).to.eql('Email already registered');",
+              "});"
             ]
           }
         }
@@ -331,54 +1393,72 @@
         "header": [
           {
             "key": "Content-Type",
-            "value": "application/json"
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/api/auth/register",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Another User\",\n  \"email\": \"{{authEmail}}\",\n  \"password\": \"{{authPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Error - malformed JSON",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 400\", () => {",
+              "  pm.response.to.have.status(400);",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns Invalid JSON body\", () => {",
+              "  pm.expect(pm.response.json().message).to.eql('Invalid JSON body');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
           }
         ],
         "url": "{{baseUrl}}/api/tasks",
         "body": {
           "mode": "raw",
-          "raw": "{ \"title\": \"Test\", \"status\": \"Done\" }"
-        }
-      }
-    },
-    {
-      "name": "Error - invalid ID",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('Status code is 400', () => pm.response.to.have.status(400));",
-              "pm.test('Returns Invalid task ID message', () => pm.expect(pm.response.json().message).to.eql('Invalid task ID'));"
-            ]
+          "raw": "{\"title\": ",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
           }
         }
-      ],
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": "{{baseUrl}}/api/tasks/123"
-      }
-    },
-    {
-      "name": "Error - task not found",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('Status code is 404', () => pm.response.to.have.status(404));",
-              "pm.test('Returns Task not found message', () => pm.expect(pm.response.json().message).to.eql('Task not found'));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": "{{baseUrl}}/api/tasks/000000000000000000000000"
       }
     }
   ]
