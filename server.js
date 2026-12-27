@@ -1,7 +1,10 @@
 require('dotenv').config({ quiet: true });
 const express = require('express');
+const swaggerUi = require('swagger-ui-express');
 const connectDB = require('./config/db');
+const openapiDocument = require('./docs/openapi.json');
 const taskRoutes = require('./routes/taskRoutes');
+const authRoutes = require('./routes/authRoutes');
 const { routeNotFound, errorHandler } = require('./middleware/errorMiddleware');
 
 const app = express();
@@ -10,12 +13,28 @@ const PORT = process.env.PORT || 5000;
 app.use(express.json());
 
 app.get('/', (req, res) => {
-  res.status(200).json({ success: true, message: 'Task Management API is running' });
+  res.status(200).json({
+    success: true,
+    message: 'Task Management API is running',
+    version: '2.0.0',
+    documentation: '/api-docs',
+  });
 });
 
-// Make sure MongoDB is connected before any task route runs. The connection is
+// Interactive Swagger documentation (does not need a database connection).
+app.get('/api-docs.json', (req, res) => res.json(openapiDocument));
+app.use(
+  '/api-docs',
+  swaggerUi.serve,
+  swaggerUi.setup(openapiDocument, {
+    customSiteTitle: 'Task Management API Docs',
+    swaggerOptions: { persistAuthorization: true },
+  })
+);
+
+// Make sure MongoDB is connected before any API route runs. The connection is
 // cached, so on serverless platforms (Vercel) later requests reuse it.
-app.use('/api/tasks', async (req, res, next) => {
+const ensureDatabase = async (req, res, next) => {
   try {
     await connectDB();
     next();
@@ -23,7 +42,10 @@ app.use('/api/tasks', async (req, res, next) => {
     console.error('MongoDB connection failed:', error.message);
     res.status(500).json({ success: false, message: 'Database connection failed' });
   }
-}, taskRoutes);
+};
+
+app.use('/api/auth', ensureDatabase, authRoutes);
+app.use('/api/tasks', ensureDatabase, taskRoutes);
 
 app.use(routeNotFound);
 app.use(errorHandler);

@@ -19,6 +19,11 @@ const errorHandler = (err, req, res, next) => {
   if (err.type === 'entity.too.large') {
     return res.status(413).json({ success: false, message: 'Request body is too large' });
   }
+  if (err.code === 11000) {
+    const field = Object.keys(err.keyPattern || err.keyValue || {})[0];
+    const message = field === 'email' ? 'Email already registered' : `Duplicate value for ${field || 'field'}`;
+    return res.status(409).json({ success: false, message });
+  }
   console.error(err);
   return res.status(500).json({ success: false, message: 'Server error' });
 };
